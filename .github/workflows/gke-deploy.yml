@@ -6,11 +6,11 @@ on:
 
 env:
   PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
-  DEPLOYMENT_NAME: stock-analyzer-deployment
-  CONTAINER_NAME: stock-analyzer-container
+  DEPLOYMENT_NAME: stock-server-deployment
+  CONTAINER_NAME: stock-server-container
 
   # Artifact Registry 정보
-  IMAGE_PATH: ${{ secrets.ARTIFACT_REGISTRY_REPO }}/stock-analyzer:${{ github.sha }}
+  IMAGE_PATH: ${{ secrets.ARTIFACT_REGISTRY_REPO }}/stock-server:${{ github.sha }}
 
 jobs:
 
