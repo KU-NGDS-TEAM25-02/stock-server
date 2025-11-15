@@ -67,6 +67,10 @@ public class StockService {
         return new Response(result,llmResponse,summaryStock);
     }
 
+    public String llmTest(){
+        return llmService.test();
+    }
+
 
     private Mono<JsonNode> fetchQuote(String ticker) {
         return webClient.get()

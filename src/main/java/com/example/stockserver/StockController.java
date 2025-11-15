@@ -24,4 +24,12 @@ public class StockController {
         Response stockInfo = stockService.getStockDetails(ticker.toUpperCase());
         return ResponseEntity.ok(stockInfo);
     }
+
+    @GetMapping("/test")
+    public ResponseEntity<String> test() {
+        String a=stockService.llmTest();
+        return ResponseEntity.ok(a);
+    }
+
+
 }

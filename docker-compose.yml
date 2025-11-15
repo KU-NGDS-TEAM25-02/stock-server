@@ -1,0 +1,14 @@
+version: '3.8'
+
+services:
+  stock-server:
+    build: .
+    container_name: stock-app
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    volumes:
+      - ./${GCP_KEY_NAME}:/app/${GCP_KEY_NAME}
+    environment:
+      - GOOGLE_APPLICATION_CREDENTIALS=/app/${GCP_KEY_NAME}

@@ -11,10 +11,10 @@ spring:
   data:
     mongodb:
       uri: ${SPRING_DATA_MONGODB_URI}
-  cloud:
-    gcp:
-      credentials:
-        location: ${SPRING_CLOUD_GCP_CREDENTIALS_LOCATION}
+
 api:
   alphavantage:
     key: ${API_ALPHAVANTAGE_KEY}
+    ## AU1S1JENDKKKAERP
+    ## VWWBCG4DJ8998HAV
+    ## key: ${API_ALPHAVANTAGE_KEY}

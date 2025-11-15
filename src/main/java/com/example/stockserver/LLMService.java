@@ -54,7 +54,14 @@ public class LLMService {
 
         return new LLMResponse(myList);
 
+    }
 
+    public String test(){
+        String testFormat= "감자랑 고두마중 뭐가 더 인기 있을까?";
+        Prompt prompt = new Prompt(testFormat);
+        ChatResponse response = chatModel.call(prompt);
+        String answer = response.getResult().getOutput().getText();
+        return answer;
     }
 
 }
