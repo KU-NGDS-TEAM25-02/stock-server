@@ -5,6 +5,8 @@ WORKDIR /build
 COPY build.gradle settings.gradle gradlew ./
 COPY gradle/ ./gradle/
 
+RUN chmod +x ./gradlew
+
 RUN ./gradlew dependencies --offline || ./gradlew dependencies
 
 COPY src/ ./src/
