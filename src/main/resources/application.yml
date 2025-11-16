@@ -15,6 +15,3 @@ spring:
 api:
   alphavantage:
     key: ${API_ALPHAVANTAGE_KEY}
-    ## AU1S1JENDKKKAERP
-    ## VWWBCG4DJ8998HAV
-    ## key: ${API_ALPHAVANTAGE_KEY}
