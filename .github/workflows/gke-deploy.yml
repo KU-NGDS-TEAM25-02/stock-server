@@ -89,8 +89,8 @@ jobs:
           cluster_name: ${{ secrets.GKE_CLUSTER_NAME }}
           location: ${{ secrets.GKE_REGION }}
 
-      # 3. YAML 파일로 배포
+      # 3. Push된 이미지로 변경
       - name: Deploy to GKE
         run: |
-          sed -i "s|IMAGE_PLACEHOLDER|${IMAGE_PATH}|g" k8s/stock-server-deployment.yml
-          kubectl apply -f k8s/stock-server-deployment.yml
+          kubectl set image deployment/$DEPLOYMENT_NAME \
+            $CONTAINER_NAME=$IMAGE_PATH --record
