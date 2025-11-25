@@ -39,6 +39,11 @@ public class LLMService {
      키워드는 5개 이하를 선정해줘
      """;
 
+    private final String format1 = """
+     다음 문장을 한글로 번역을 해줘, 줄바꿈 이런거 하지 말아줘
+     """;
+
+
     public LLMResponse convertDescription(String description){
         SystemMessage systemMessage = new SystemMessage(format);
         UserMessage userMessage = new UserMessage(description);
@@ -49,11 +54,15 @@ public class LLMService {
         List<String> myList = Arrays.stream(answer.split(","))
             .map(String::trim)
             .collect(Collectors.toList());
-
-
-
         return new LLMResponse(myList);
+    }
 
+    public String convertToKR(String description){
+        SystemMessage systemMessage = new SystemMessage(format1);
+        UserMessage userMessage = new UserMessage(description);
+        Prompt prompt = new Prompt(List.of(systemMessage, userMessage));
+        ChatResponse response = chatModel.call(prompt);
+        return response.getResult().getOutput().getText();
     }
 
     public String test(){

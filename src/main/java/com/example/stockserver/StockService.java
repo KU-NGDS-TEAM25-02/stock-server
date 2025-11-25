@@ -36,9 +36,9 @@ public class StockService {
 
     //asdasdasddas
     public Response getStockDetails(String ticker) {
-        LocalDate not = LocalDate.now();
+        LocalDate now = LocalDate.now();
         Optional<StockResponse> cachedResponse = stockResponseRepository
-            .findByTickerAndLatestTradingDay(ticker, not);
+            .findByTickerAndLatestTradingDay(ticker, now);
         if (cachedResponse.isPresent()) {
             StockResponse responseFromDb = cachedResponse.get();
             return new Response(
@@ -57,14 +57,18 @@ public class StockService {
         StockDetailsDto result=detailsMono.block();
 
         LLMResponse llmResponse=llmService.convertDescription(result.description());//이게키워드
+        String krDescription = llmService.convertToKR(result.description());
         
         //외부랑 통신 필요
         SummaryStock summaryStock=new SummaryStock("좋은거", "나쁜거", "중립");//이거 외부에서 얻어와야함
         
-        
-        StockResponse response=new StockResponse(not,result,llmResponse,summaryStock);
+        StockDetailsDto tenasDto=new StockDetailsDto(result.ticker(),result.price(),result.open(),
+            result.high(),result.low(),result.volume(),result.latestTradingDay(),result.previousClose(),
+            result.change(),result.changePercent(),result.name(),krDescription,result.industry(),
+            result.sector(), result.marketCapitalization(), result.peRatio(),result.dividendYield(),result.week52High(),result.week52Low());
+        StockResponse response=new StockResponse(now,tenasDto,llmResponse,summaryStock);
         stockResponseRepository.save(response);
-        return new Response(result,llmResponse,summaryStock);
+        return new Response(tenasDto,llmResponse,summaryStock);
     }
 
     public String llmTest(){
