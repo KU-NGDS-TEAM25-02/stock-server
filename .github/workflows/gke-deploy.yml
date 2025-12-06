@@ -8,28 +8,38 @@ env:
   PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
   DEPLOYMENT_NAME: stock-server-deployment
   CONTAINER_NAME: stock-server-container
+
+  # Artifact Registry 정보
   IMAGE_PATH: ${{ secrets.ARTIFACT_REGISTRY_REPO }}/stock-server:${{ github.sha }}
 
 jobs:
+
+  #######################################################################
+  # CI: Build & Push
+  #######################################################################
   build-and-push:
     name: Build and Push Docker Image
     runs-on: ubuntu-latest
+
     permissions:
       contents: read
-      id-token: write
+      id-token: write   # WIF 반드시 필요
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      # 1. WIF 인증: access_token을 출력하도록 설정 (중요)
       - name: Authenticate to Google Cloud (WIF)
         id: auth
         uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
-          token_format: "access_token"
+          token_format: "access_token"  # access token 직접 사용
 
+      # 2. Docker 로그인 (gcloud helper 사용하지 않음!)
+      #    * registry domain 은 secret에 domain만 저장
       - name: Docker Login to Artifact Registry
         uses: docker/login-action@v3
         with:
@@ -37,22 +47,30 @@ jobs:
           username: oauth2accesstoken
           password: ${{ steps.auth.outputs.access_token }}
 
+      # 3. API key 복사
       - name: Create GCP Key File from Secret
         run: echo '${{ secrets.GOOGLE_APPLICATION_CREDENTIALS }}' > gcp-key.json
 
-      - name: Build Docker image
+      # 3. Docker 이미지 빌드
+      - name: Build Docker image with docker-compose
         run: docker compose build stock-server
 
+      # 4. Docker 이미지 태그
       - name: Tag Docker image
         run: docker tag stock-server $IMAGE_PATH
 
+      # 4. Docker 푸시
       - name: Push Docker image
         run: docker push $IMAGE_PATH
 
+  #######################################################################
+  # CD: Deploy to GKE
+  #######################################################################
   deploy:
     name: Deploy to GKE
     runs-on: ubuntu-latest
     needs: build-and-push
+
     permissions:
       contents: read
       id-token: write
@@ -61,31 +79,22 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      # 1. WIF 인증
       - name: Authenticate to Google Cloud (WIF)
         uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
 
+      # 2. GKE 클러스터 인증
       - name: Get GKE cluster credentials
         uses: google-github-actions/get-gke-credentials@v2
         with:
           cluster_name: ${{ secrets.GKE_CLUSTER_NAME }}
           location: ${{ secrets.GKE_REGION }}
 
+      # 3. Push된 이미지로 변경
       - name: Deploy to GKE
-        env:
-          # 👇 깃허브 시크릿에서 값을 꺼내옵니다.
-          SECRET_API_KEY: ${{ secrets.API_ALPHAVANTAGE_KEY }}
-          SECRET_AI_LOCATION: ${{ secrets.SPRING_AI_VERTEX_AI_GEMINI_LOCATION }}
-          SECRET_MONGO_URI: ${{ secrets.SPRING_DATA_MONGODB_URI }} # <-- 추가됨!
         run: |
-          # 1. 이미지 업데이트
           kubectl set image deployment/$DEPLOYMENT_NAME \
-            $CONTAINER_NAME=$IMAGE_PATH
-
-          # 2. 환경변수(비밀키) 주입 - MongoDB URI 추가됨!
-          kubectl set env deployment/$DEPLOYMENT_NAME \
-            API_ALPHAVANTAGE_KEY=$SECRET_API_KEY \
-            SPRING_AI_VERTEX_AI_GEMINI_LOCATION=$SECRET_AI_LOCATION \
-            SPRING_DATA_MONGODB_URI=$SECRET_MONGO_URI
+            $CONTAINER_NAME=$IMAGE_PATH --record
