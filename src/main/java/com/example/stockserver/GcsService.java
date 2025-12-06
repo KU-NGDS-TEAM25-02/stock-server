@@ -18,7 +18,7 @@ public class GcsService {
 
     private final ApplicationContext applicationContext;
 
-    public String readNvidiaFile(String filename) {
+    public String readFileUrl(String filename) {
         String encodedPath = filename.replace(" ", "%20");
 
         Resource resource = applicationContext.getResource(encodedPath);

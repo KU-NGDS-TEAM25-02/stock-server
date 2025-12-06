@@ -21,6 +21,6 @@ public class GcsController {
     @GetMapping("/test/read")
     public String readNvdaPrediction(@RequestParam(defaultValue=
         "gs://ssa-gcs/news_data/NVDA/Prediction Here's Where Nvidia Is Headed in 2026.txt" ) String request) {
-        return gcsService.readNvidiaFile(request);
+        return gcsService.readFileUrl(request);
     }
 }

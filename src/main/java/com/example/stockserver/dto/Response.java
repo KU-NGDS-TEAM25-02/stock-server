@@ -1,4 +1,6 @@
 package com.example.stockserver.dto;
 
-public record Response(StockDetailsDto stockDetailsDto,LLMResponse llmResponse, SummaryStock summaryStock) {
+import com.example.stockserver.AnalysisiDto.ConvertAnalysisResult;
+
+public record Response(StockDetailsDto stockDetailsDto, LLMResponse llmResponse, ConvertAnalysisResult summaryStock) {
 }
