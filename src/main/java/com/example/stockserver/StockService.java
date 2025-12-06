@@ -1,11 +1,11 @@
 package com.example.stockserver;
 
+import com.example.stockserver.AnalysisiDto.ConvertAnalysisResult;
 import com.example.stockserver.dto.LLMResponse;
 import com.example.stockserver.dto.Response;
 import com.example.stockserver.dto.StockDetailsDto;
 import com.example.stockserver.dto.StockResponse;
 import com.example.stockserver.dto.StockResponseRepository;
-import com.example.stockserver.dto.SummaryStock;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -24,14 +24,16 @@ public class StockService {
     private final String apiKey;
     private final LLMService llmService;
     private final StockResponseRepository stockResponseRepository;
+    private final AnalysisService analysisService;
 
     public StockService(WebClient.Builder webClientBuilder,
                         @Value("${api.alphavantage.key}") String apiKey, LLMService llmService
-        , StockResponseRepository stockResponseRepository) {
+        , StockResponseRepository stockResponseRepository,AnalysisService analysisService) {
         this.webClient = webClientBuilder.baseUrl("https://www.alphavantage.co").build();
         this.apiKey = apiKey;
         this.llmService = llmService;
         this.stockResponseRepository=stockResponseRepository;
+        this.analysisService=analysisService;
     }
 
     //asdasdasddas
@@ -60,15 +62,15 @@ public class StockService {
         String krDescription = llmService.convertToKR(result.description());
         
         //외부랑 통신 필요
-        SummaryStock summaryStock=new SummaryStock("좋은거", "나쁜거", "중립");//이거 외부에서 얻어와야함
+        ConvertAnalysisResult convertAnalysisResult=analysisService.fetchAnalysis(ticker);
         
         StockDetailsDto tenasDto=new StockDetailsDto(result.ticker(),result.price(),result.open(),
             result.high(),result.low(),result.volume(),result.latestTradingDay(),result.previousClose(),
             result.change(),result.changePercent(),result.name(),krDescription,result.industry(),
             result.sector(), result.marketCapitalization(), result.peRatio(),result.dividendYield(),result.week52High(),result.week52Low());
-        StockResponse response=new StockResponse(now,tenasDto,llmResponse,summaryStock);
+        StockResponse response=new StockResponse(now,tenasDto,llmResponse,convertAnalysisResult);
         stockResponseRepository.save(response);
-        return new Response(tenasDto,llmResponse,summaryStock);
+        return new Response(tenasDto,llmResponse,convertAnalysisResult);
     }
 
     public String llmTest(){

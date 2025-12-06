@@ -10,6 +10,8 @@ services:
     env_file:
       - .env
     volumes:
-      - ./${GCP_KEY_NAME}:/app/${GCP_KEY_NAME}
+      - ./${GOOGLE_APPLICATION_CREDENTIALS}:/app/vertex-key.json
+      - ./${storage_URI}:/app/storage-key.json
     environment:
-      - GOOGLE_APPLICATION_CREDENTIALS=/app/${GCP_KEY_NAME}
+      - GOOGLE_APPLICATION_CREDENTIALS=/app/vertex-key.json
+      - SPRING_CLOUD_GCP_STORAGE_CREDENTIALS_LOCATION=file:/app/storage-key.json
