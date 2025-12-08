@@ -50,7 +50,7 @@ jobs:
       # 3. API key 복사
       - name: Create Vertex Key File from Secret
         env:
-          VERTEX_KEY: ${{ secrets.VERTEX_ACCOUNT_CREDENTIALS }}
+          VERTEX_KEY: ${{ secrets.GOOGLE_APPLICATION_CREDENTIALS }}
         run: echo "$VERTEX_KEY" > vertex-account-key.json
 
       - name: Create GCS Key File from Secret
