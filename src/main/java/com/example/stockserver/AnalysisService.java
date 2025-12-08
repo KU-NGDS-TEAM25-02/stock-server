@@ -13,16 +13,17 @@ import java.util.stream.Collectors;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.beans.factory.annotation.Value;
 
 @Service
 public class AnalysisService {
 
     private final WebClient webClient;
-    private static final String BASE_URL = "http://34.64.223.25:8000";
     private final GcsService gcsService;
 
-    public AnalysisService(WebClient.Builder webClientBuilder,GcsService gcsService) {
-        this.webClient = webClientBuilder.baseUrl(BASE_URL).build();
+    public AnalysisService(WebClient.Builder webClientBuilder,GcsService gcsService
+    ,@Value("${analysis.service.base-url}") String baseUrl) {
+        this.webClient = webClientBuilder.baseUrl(baseUrl).build();
         this.gcsService=gcsService;
     }
     
