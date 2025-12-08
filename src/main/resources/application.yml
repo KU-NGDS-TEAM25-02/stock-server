@@ -15,8 +15,11 @@ spring:
     gcp:
       storage:
         credentials:
-          location: classpath:ku-ngds-ssa-478004-c028a9aefbb1.json
+          location: file:${storage_URI}
 
 api:
   alphavantage:
     key: ${API_ALPHAVANTAGE_KEY}
+analysis:
+  service:
+    base-url: ${ANALYSIS_SERVICE_BASE_URL}
