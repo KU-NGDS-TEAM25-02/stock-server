@@ -23,6 +23,3 @@ api:
 analysis:
   service:
     base-url: ${ANALYSIS_SERVICE_BASE_URL}
-    ## AU1S1JENDKKKAERP
-    ## VWWBCG4DJ8998HAV
-    ## key: ${API_ALPHAVANTAGE_KEY}
