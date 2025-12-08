@@ -19,6 +19,8 @@ WORKDIR /app
 
 COPY --from=builder /build/build/libs/stock-server-0.0.1-SNAPSHOT.jar app.jar
 
-COPY gcp-key.json /app/gcp-key.json
+COPY vertex-account-key.json /app/vertex-account-key.json
+
+COPY gcs-account-key.json /app/gcs-account-key.json
 
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]
