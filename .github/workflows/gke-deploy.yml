@@ -49,10 +49,14 @@ jobs:
 
       # 3. API key 복사
       - name: Create Vertex Key File from Secret
-        run: echo '${{ secrets.GOOGLE_APPLICATION_CREDENTIALS }}' > vertex-account-key.json
+        env:
+          VERTEX_KEY: ${{ secrets.VERTEX_ACCOUNT_CREDENTIALS }}
+        run: echo "$VERTEX_KEY" > vertex-account-key.json
 
       - name: Create GCS Key File from Secret
-        run: echo '${{ secrets.GCS_ACCOUNT_CREDENTIALS }}' > gcs-account-key.json
+        env:
+          GCS_KEY: ${{ secrets.GCS_ACCOUNT_CREDENTIALS }}
+        run: echo "$GCS_KEY" > gcs-account-key.json
 
       # 3. Docker 이미지 빌드
       - name: Build Docker image with docker-compose
