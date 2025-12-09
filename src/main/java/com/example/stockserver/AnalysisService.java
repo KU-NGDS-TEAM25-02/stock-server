@@ -38,6 +38,7 @@ public class AnalysisService {
             .bodyToMono(Analysis.class)
             .block();
 
+
         return convertReference(response.getAnalysisResult());
     }
 
@@ -68,11 +69,12 @@ public class AnalysisService {
     private ConvertAnalysisItem convertItem(AnalysisItem rawItem) {
         ConvertAnalysisItem item = new ConvertAnalysisItem();
 
-        item.setType(rawItem.getType());
-        item.setContent(rawItem.getContent());
+        item.setType(rawItem.getType());//이거 출력
+        item.setContent(rawItem.getContent());//이거 출력
 
         if (rawItem.getReference() != null && !rawItem.getReference().isEmpty()) {
-            List<String> referenceLinks = Arrays.stream(rawItem.getReference().split(","))
+            String[] splitReferences = rawItem.getReference().split(",\\s*(?=gs://ssa-gcs)");
+            List<String> referenceLinks = Arrays.stream(splitReferences)
                 .map(String::trim)
                 .filter(path -> !path.isEmpty())
                 .map(gcsService::readFileUrl)

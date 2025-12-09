@@ -2,7 +2,6 @@ package com.example.stockserver;
 
 import com.example.stockserver.dto.LLMResponse;
 import com.example.stockserver.dto.Response;
-import com.example.stockserver.dto.StockDetailsDto;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -30,6 +29,7 @@ public class StockController {
         String a=stockService.llmTest();
         return ResponseEntity.ok(a);
     }
+
 
 
 }
