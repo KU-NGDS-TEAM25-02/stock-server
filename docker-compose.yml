@@ -3,7 +3,8 @@ version: '3.8'
 services:
   stock-server:
     build: .
-    container_name: stock-app
+    image: stock-server
+    container_name: stock-server-container
     ports:
       - "8080:8080"
     env_file:
