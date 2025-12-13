@@ -48,8 +48,15 @@ jobs:
           password: ${{ steps.auth.outputs.access_token }}
 
       # 3. API key 복사
-      - name: Create GCP Key File from Secret
-        run: echo '${{ secrets.GOOGLE_APPLICATION_CREDENTIALS }}' > gcp-key.json
+      - name: Create Vertex Key File from Secret
+        env:
+          VERTEX_KEY: ${{ secrets.GOOGLE_APPLICATION_CREDENTIALS }}
+        run: echo "$VERTEX_KEY" > vertex-account-key.json
+
+      - name: Create GCS Key File from Secret
+        env:
+          GCS_KEY: ${{ secrets.GCS_ACCOUNT_CREDENTIALS }}
+        run: echo "$GCS_KEY" > gcs-account-key.json
 
       # 3. Docker 이미지 빌드
       - name: Build Docker image with docker-compose
