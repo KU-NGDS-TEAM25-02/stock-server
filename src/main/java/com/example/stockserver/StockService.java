@@ -4,173 +4,231 @@ import com.example.stockserver.AnalysisiDto.ConvertAnalysisResult;
 import com.example.stockserver.dto.LLMResponse;
 import com.example.stockserver.dto.Response;
 import com.example.stockserver.dto.StockDetailsDto;
+import com.example.stockserver.dto.StockHistoryDto;
 import com.example.stockserver.dto.StockResponse;
 import com.example.stockserver.dto.StockResponseRepository;
 import com.fasterxml.jackson.databind.JsonNode;
-import java.math.BigDecimal;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.util.Optional;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Optional;
 
 @Service
 public class StockService {
 
     private final WebClient webClient;
-    private final String apiKey;
+    private final String apiKey; // Tiingo Token
     private final LLMService llmService;
     private final StockResponseRepository stockResponseRepository;
     private final AnalysisService analysisService;
+    private final ObjectMapper objectMapper = new ObjectMapper();
+    private static final Logger log = LoggerFactory.getLogger(StockService.class);
 
     public StockService(WebClient.Builder webClientBuilder,
-                        @Value("${api.alphavantage.key}") String apiKey, LLMService llmService
-        , StockResponseRepository stockResponseRepository,AnalysisService analysisService) {
-        this.webClient = webClientBuilder.baseUrl("https://www.alphavantage.co").build();
+                        @Value("${api.alphavantage.key}") String apiKey,
+                        LLMService llmService,
+                        StockResponseRepository stockResponseRepository,
+                        AnalysisService analysisService) {
+        this.webClient = webClientBuilder.baseUrl("https://api.tiingo.com").build();
         this.apiKey = apiKey;
         this.llmService = llmService;
-        this.stockResponseRepository=stockResponseRepository;
-        this.analysisService=analysisService;
+        this.stockResponseRepository = stockResponseRepository;
+        this.analysisService = analysisService;
     }
 
-    //asdasdasddas
     public Response getStockDetails(String ticker) {
         LocalDate now = LocalDate.now();
+
         Optional<StockResponse> cachedResponse = stockResponseRepository
             .findByTickerAndLatestTradingDay(ticker, now);
         if (cachedResponse.isPresent()) {
-            StockResponse responseFromDb = cachedResponse.get();
-            return new Response(
-                responseFromDb.getStockDetailsDto(),
-                responseFromDb.getLlmResponse(),
-                responseFromDb.getSummaryStock()
-            );
+            return mapToResponse(cachedResponse.get());
         }
 
-        Mono<StockDetailsDto> detailsMono = Mono.zip(
-            fetchQuote(ticker),
-            fetchOverview(ticker)
-        ).map(tuple -> {
-            return parseStockDetails(tuple.getT1(), tuple.getT2());
-        });
-        StockDetailsDto result=detailsMono.block();
-
-        LLMResponse llmResponse=llmService.convertDescription(result.description());//이게키워드
-        String krDescription = llmService.convertToKR(result.description());
-        
-        //외부랑 통신 필요
-        ConvertAnalysisResult convertAnalysisResult=analysisService.fetchAnalysis(ticker);
-        
-        StockDetailsDto tenasDto=new StockDetailsDto(result.ticker(),result.price(),result.open(),
-            result.high(),result.low(),result.volume(),result.latestTradingDay(),result.previousClose(),
-            result.change(),result.changePercent(),result.name(),krDescription,result.industry(),
-            result.sector(), result.marketCapitalization(), result.peRatio(),result.dividendYield(),result.week52High(),result.week52Low());
-        StockResponse response=new StockResponse(now,tenasDto,llmResponse,convertAnalysisResult);
-        stockResponseRepository.save(response);
-        return new Response(tenasDto,llmResponse,convertAnalysisResult);
-    }
-
-    public String llmTest(){
-        return llmService.test();
-    }
+        StockDetailsDto stockDetailsDto = null;
+        List<StockHistoryDto> historyList = new ArrayList<>();
+        boolean isMockData = false;
 
 
-    private Mono<JsonNode> fetchQuote(String ticker) {
-        return webClient.get()
-            .uri(uriBuilder -> uriBuilder
-                .path("/query")
-                .queryParam("function", "GLOBAL_QUOTE")
-                .queryParam("symbol", ticker)
-                .queryParam("apikey", apiKey)
-                .build())
-            .retrieve()
-            .bodyToMono(JsonNode.class)
-            .map(node -> node.path("Global Quote"));
-    }
+        try {
+            JsonNode metaNode = fetchTiingoMeta(ticker).block();
+            JsonNode quoteNode = fetchTiingoQuote(ticker).block();
+            JsonNode historyNode = fetchTiingoHistory(ticker).block();
+            stockDetailsDto = parseTiingoData(ticker, metaNode, quoteNode);
+            historyList = parseTiingoHistory(historyNode);
 
-    private Mono<JsonNode> fetchOverview(String ticker) {
-        return webClient.get()
-            .uri(uriBuilder -> uriBuilder
-                .path("/query")
-                .queryParam("function", "OVERVIEW")
-                .queryParam("symbol", ticker)
-                .queryParam("apikey", apiKey)
-                .build())
-            .retrieve()
-            .bodyToMono(JsonNode.class);
-    }
-
-    private StockDetailsDto parseStockDetails(JsonNode quote, JsonNode overview) {
-
-        if (quote.isEmpty() || overview.isEmpty() || overview.has("Information")) {
-            String errorMsg = overview.path("Information").asText("API 호출 한도에 도달했거나 종목 코드가 유효하지 않습니다.");
-            throw new RuntimeException(errorMsg);
+            if (stockDetailsDto.price().equals(BigDecimal.ZERO) || historyList.isEmpty()) {
+                throw new RuntimeException("Tiingo Data Empty");
+            }
+        } catch (Exception e) {
+            log.error("Tiingo API Failed ({}). Switching to Mock Data.", e.getMessage());
+            isMockData = true;
+            stockDetailsDto = createMockStockDetails(ticker);
+            historyList = createMockHistory();
         }
+
+        LLMResponse llmResponse = null;
+        String krDescription = null;
+
+        if (stockDetailsDto != null && !isMockData) {
+            try {
+                String desc = stockDetailsDto.description();
+                if (desc == null || desc.isEmpty() || desc.equals("-")) {
+                    desc = stockDetailsDto.name() + " is a company in the " + stockDetailsDto.industry() + " industry.";
+                }
+
+                llmResponse = llmService.convertDescription(desc);
+                krDescription = llmService.convertToKR(desc);
+            } catch (Exception e) {
+                log.error("LLM Error: {}", e.getMessage());
+            }
+        }
+
+        ConvertAnalysisResult convertAnalysisResult = null;
+        try {
+            convertAnalysisResult = analysisService.fetchAnalysis(ticker);
+        } catch (Exception e) {
+            log.error("Analysis Error: {}", e.getMessage());
+        }
+
+        if (stockDetailsDto != null && krDescription != null) {
+            stockDetailsDto = updateDescription(stockDetailsDto, krDescription);
+        }
+
+        if (stockDetailsDto != null) {
+            saveToDb(now, stockDetailsDto, llmResponse, convertAnalysisResult, historyList);
+        }
+
+        return new Response(stockDetailsDto, llmResponse, convertAnalysisResult, historyList);
+    }
+
+
+    private Mono<JsonNode> fetchTiingoMeta(String ticker) {
+        // 기업 정보: https://api.tiingo.com/tiingo/daily/<ticker>
+        return webClient.get()
+            .uri(u -> u.path("/tiingo/daily/" + ticker).queryParam("token", apiKey).build())
+            .retrieve().bodyToMono(JsonNode.class)
+            .onErrorResume(e -> Mono.empty());
+    }
+
+    private Mono<JsonNode> fetchTiingoQuote(String ticker) {
+        // 실시간(IEX): https://api.tiingo.com/iex/<ticker> -> 배열로 옴 []
+        return webClient.get()
+            .uri(u -> u.path("/iex/" + ticker).queryParam("token", apiKey).build())
+            .retrieve().bodyToMono(JsonNode.class)
+            .onErrorResume(e -> Mono.empty());
+    }
+
+    private Mono<JsonNode> fetchTiingoHistory(String ticker) {
+        // 히스토리: https://api.tiingo.com/tiingo/daily/<ticker>/prices
+        LocalDate startDate = LocalDate.now().minusDays(10);
+        return webClient.get()
+            .uri(u -> u.path("/tiingo/daily/" + ticker + "/prices")
+                .queryParam("startDate", startDate.toString())
+                .queryParam("token", apiKey).build())
+            .retrieve().bodyToMono(JsonNode.class)
+            .onErrorResume(e -> Mono.empty());
+    }
+
+
+    private StockDetailsDto parseTiingoData(String ticker, JsonNode meta, JsonNode quoteArr) {
+        if (meta == null || quoteArr == null) return createMockStockDetails(ticker);
+
+        JsonNode quote = quoteArr.isArray() && !quoteArr.isEmpty() ? quoteArr.get(0) : quoteArr;
+
+        BigDecimal price = safeGetBigDecimal(quote, "last");
+        if(price.equals(BigDecimal.ZERO)) price = safeGetBigDecimal(quote, "tngoLast");
+
+        BigDecimal open = safeGetBigDecimal(quote, "open");
+        BigDecimal high = safeGetBigDecimal(quote, "high");
+        BigDecimal low = safeGetBigDecimal(quote, "low");
+        BigDecimal prevClose = safeGetBigDecimal(quote, "prevClose");
+
+        // Change 계산
+        BigDecimal change = price.subtract(prevClose);
+        String changePercent = "0.00";
+        if (prevClose.compareTo(BigDecimal.ZERO) != 0) {
+            // (price - prev) / prev * 100
+            BigDecimal percent = change.divide(prevClose, 4, java.math.RoundingMode.HALF_UP).multiply(new BigDecimal(100));
+            changePercent = percent.toString();
+        }
+
+        String name = meta.path("name").asText(ticker);
+        String description = meta.path("description").asText("-");
+        String industry = "-"; // Tiingo 무료 메타에는 industry가 없을 수 있음 (Exchange Code 등은 있음)
+
+        // Tiingo는 메타 데이터에 거래소가 "NASDAQ" 등으로 표기됨. Industry가 없으면 거래소라도 넣음.
+        if (meta.has("exchangeCode")) industry = meta.get("exchangeCode").asText();
 
         return new StockDetailsDto(
-            safeGetString(quote, "01. symbol"),
-            safeGetBigDecimal(quote, "05. price"),
-            safeGetBigDecimal(quote, "02. open"),
-            safeGetBigDecimal(quote, "03. high"),
-            safeGetBigDecimal(quote, "04. low"),
-            safeGetLong(quote, "06. volume"),
-            safeGetLocalDate(quote, "07. latest trading day"),
-            safeGetBigDecimal(quote, "08. previous close"),
-            safeGetBigDecimal(quote, "09. change"),
-            safeGetString(quote, "10. change percent"),
-
-            safeGetString(overview, "Name"),
-            safeGetString(overview, "Description"),
-            safeGetString(overview, "Industry"),
-            safeGetString(overview, "Sector"),
-            safeGetLong(overview, "MarketCapitalization"),
-            safeGetBigDecimal(overview, "PERatio"),
-            safeGetBigDecimal(overview, "DividendYield"),
-            safeGetBigDecimal(overview, "52WeekHigh"),
-            safeGetBigDecimal(overview, "52WeekLow")
+            ticker, price, open, high, low, safeGetLong(quote, "volume"),
+            LocalDate.now(), prevClose, change, changePercent,
+            name, description, industry, "-", 0L, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO
         );
     }
 
-    private String safeGetString(JsonNode node, String fieldName) {
-        return node.path(fieldName).asText(null);
+    private List<StockHistoryDto> parseTiingoHistory(JsonNode historyNode) {
+        List<StockHistoryDto> list = new ArrayList<>();
+        if (historyNode == null || !historyNode.isArray()) return list;
+
+        for (JsonNode node : historyNode) {
+            // Tiingo History: date, open, high, low, close, volume, adjClose...
+            String dateStr = node.get("date").asText(); // "2025-12-12T00:00:00.000Z"
+            LocalDate date = LocalDate.parse(dateStr, DateTimeFormatter.ISO_DATE_TIME);
+
+            list.add(new StockHistoryDto(
+                date,
+                safeGetBigDecimal(node, "open"),
+                safeGetBigDecimal(node, "high"),
+                safeGetBigDecimal(node, "low"),
+                safeGetBigDecimal(node, "close"), // or adjClose
+                safeGetLong(node, "volume")
+            ));
+        }
+        Collections.reverse(list); // 최신순 정렬
+        return list;
     }
 
-    private BigDecimal safeGetBigDecimal(JsonNode node, String fieldName) {
-        String text = node.path(fieldName).asText(null);
-        if (text == null || text.equals("None") || text.isEmpty()) {
-            return BigDecimal.ZERO;
-        }
-        try {
-            return new BigDecimal(text);
-        } catch (NumberFormatException e) {
-            return BigDecimal.ZERO;
-        }
+    // --- Mock Data (API 실패 시 안전장치) ---
+    private StockDetailsDto createMockStockDetails(String ticker) {
+        return new StockDetailsDto(ticker, new BigDecimal("150"), new BigDecimal("148"), new BigDecimal("152"), new BigDecimal("147"), 10000L, LocalDate.now(), new BigDecimal("145"), new BigDecimal("5"), "3.45", ticker + " (Mock)", "API Error Mock Data", "Tech", "-", 1000L, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
     }
 
-    private Long safeGetLong(JsonNode node, String fieldName) {
-        String text = node.path(fieldName).asText(null);
-        if (text == null || text.equals("None") || text.isEmpty()) {
-            return 0L;
-        }
-        try {
-            return Long.parseLong(text);
-        } catch (NumberFormatException e) {
-            return 0L;
-        }
+    private List<StockHistoryDto> createMockHistory() {
+        List<StockHistoryDto> list = new ArrayList<>();
+        for(int i=0; i<5; i++) list.add(new StockHistoryDto(LocalDate.now().minusDays(i), new BigDecimal(100+i), new BigDecimal(105+i), new BigDecimal(95+i), new BigDecimal(102+i), 1000L));
+        return list;
     }
 
-    private LocalDate safeGetLocalDate(JsonNode node, String fieldName) {
-        String text = node.path(fieldName).asText(null);
-        if (text == null || text.isEmpty()) {
-            return null;
-        }
-        try {
-            return LocalDate.parse(text);
-        } catch (Exception e) {
-            return null;
-        }
+    private StockDetailsDto updateDescription(StockDetailsDto o, String d) {
+        return new StockDetailsDto(o.ticker(), o.price(), o.open(), o.high(), o.low(), o.volume(), o.latestTradingDay(), o.previousClose(), o.change(), o.changePercent(), o.name(), d, o.industry(), o.sector(), o.marketCapitalization(), o.peRatio(), o.dividendYield(), o.week52High(), o.week52Low());
     }
+
+    private void saveToDb(LocalDate n, StockDetailsDto d, LLMResponse l, ConvertAnalysisResult a, List<StockHistoryDto> h) {
+        try { stockResponseRepository.save(new StockResponse(n, d, l, a, h)); } catch (Exception e) { log.error("DB Save Fail"); }
+    }
+
+    private Response mapToResponse(StockResponse r) {
+        return new Response(r.getStockDetailsDto(), r.getLlmResponse(), r.getSummaryStock(), r.getWeeklyHistory());
+    }
+
+    private BigDecimal safeGetBigDecimal(JsonNode node, String field) {
+        return (node != null && node.hasNonNull(field)) ? new BigDecimal(node.get(field).asText()) : BigDecimal.ZERO;
+    }
+    private Long safeGetLong(JsonNode node, String field) {
+        return (node != null && node.hasNonNull(field)) ? node.get(field).asLong() : 0L;
+    }
+
+    public String llmTest(){ return llmService.test(); }
 }

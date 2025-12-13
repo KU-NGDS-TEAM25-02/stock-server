@@ -2,6 +2,7 @@ package com.example.stockserver.dto;
 
 import com.example.stockserver.AnalysisiDto.ConvertAnalysisResult;
 import java.time.LocalDate;
+import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
 import org.springframework.data.annotation.Id;
@@ -18,16 +19,19 @@ public class StockResponse {
     private StockDetailsDto stockDetailsDto;
     private LLMResponse llmResponse;
     private ConvertAnalysisResult summaryStock;
+    private List<StockHistoryDto> weeklyHistory;
 
     public StockResponse() {
     }
 
-    public StockResponse(LocalDate local, StockDetailsDto stockDetailsDto, LLMResponse llmResponse, ConvertAnalysisResult summaryStock) {
+    public StockResponse(LocalDate local, StockDetailsDto stockDetailsDto, LLMResponse llmResponse,
+                         ConvertAnalysisResult summaryStock,List<StockHistoryDto> weeklyHistory) {
         this.ticker=stockDetailsDto.ticker();
         this.latestTradingDay=local;
         this.stockDetailsDto = stockDetailsDto;
         this.llmResponse = llmResponse;
         this.summaryStock = summaryStock;
+        this.weeklyHistory = weeklyHistory;
     }
 
 
