@@ -13,7 +13,7 @@ COPY src/ ./src/
 
 RUN ./gradlew bootJar
 
-FROM eclipse-temurin:17-jre-jammy
+FROM eclipse-temurin:17-jdk-jammy
 
 WORKDIR /app
 
@@ -22,5 +22,6 @@ COPY --from=builder /build/build/libs/stock-server-0.0.1-SNAPSHOT.jar app.jar
 COPY vertex-account-key.json /app/vertex-account-key.json
 
 COPY gcs-account-key.json /app/gcs-account-key.json
+
 
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]
