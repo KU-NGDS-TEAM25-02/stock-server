@@ -7,11 +7,3 @@ services:
     container_name: stock-server-container
     ports:
       - "8080:8080"
-    env_file:
-      - .env
-    volumes:
-      - ./${VERTEX_KEY_FILE}:${GOOGLE_APPLICATION_CREDENTIALS}
-      - ./${STORAGE_KEY_FILE}:${storage_URI}
-    environment:
-      - GOOGLE_APPLICATION_CREDENTIALS=${GOOGLE_APPLICATION_CREDENTIALS}
-      - storage_URI=${storage_URI}
