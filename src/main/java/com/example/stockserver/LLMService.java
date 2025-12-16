@@ -43,6 +43,24 @@ public class LLMService {
      다음 문장을 한글로 번역을 해줘, 줄바꿈 이런거 하지 말아줘
      """;
 
+    private final String format2= """
+        다음 대상의 이 정보들을 찾아줘.
+        sector, industry, marketCapitalization, peRatio, dividendYield, week52High, week52Low
+        찾은 값은 정확하지 않고 근사치여도 괜찮아.
+        marketCapitalization은 단위(예: T, B) 없이 숫자(예: 2890000000000)로 반환하고,
+        dividendYield는 '%' 기호 없이 소수점 값으로 반환해줘.
+        이 정보들을 찾고 다음 json 형식으로 반환해줘
+        {
+            "sector" : -
+            "industry" : 값
+            "marketCapitalization" : 값
+            "peRatio" : 값
+            "dividendYield" : 값
+            "week52High": 값
+            "week52Low": 값
+        }
+        """;
+
 
     public LLMResponse convertDescription(String description){
         SystemMessage systemMessage = new SystemMessage(format);
@@ -63,6 +81,24 @@ public class LLMService {
         Prompt prompt = new Prompt(List.of(systemMessage, userMessage));
         ChatResponse response = chatModel.call(prompt);
         return response.getResult().getOutput().getText();
+    }
+
+    public String findTicker(String ticker){
+        SystemMessage systemMessage = new SystemMessage(format2);
+        UserMessage userMessage = new UserMessage(ticker);
+        Prompt prompt = new Prompt(List.of(systemMessage, userMessage));
+        ChatResponse response = chatModel.call(prompt);
+        String rawText = response.getResult().getOutput().getText();
+
+        String cleanJson = rawText.trim();
+        if (cleanJson.startsWith("```json")) {
+            cleanJson = cleanJson.substring("```json".length()).trim();
+        }
+        if (cleanJson.endsWith("```")) {
+            cleanJson = cleanJson.substring(0, cleanJson.length() - "```".length()).trim();
+        }
+
+        return cleanJson;
     }
 
     public String test(){
